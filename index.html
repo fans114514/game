@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PTSD自测量表</title>
+    <style>
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #000000;
+            --border-color: #000000;
+            --hover-bg: #000000;
+            --hover-text: #ffffff;
+            --alert-color: #cc0000;
+            --success-color: #2e7d32;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* 顶部加载读条和灰色遮罩 */
+        #loading-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.15); /* 灰色半透明遮罩 */
+            z-index: 9998;
+            display: none;
+            opacity: 0;
+            transition: opacity 0.15s ease;
+            pointer-events: auto; /* 阻挡所有触摸和点击 */
+        }
+        
+        #loading-bar {
+            position: fixed;
+            top: 0; left: 0; height: 3px;
+            background-color: var(--text-color);
+            width: 0%;
+            z-index: 9999;
+            display: none;
+        }
+
+        #app {
+            width: 100%;
+            max-width: 650px;
+            padding: 40px 30px;
+            box-sizing: border-box;
+        }
+
+        /* 页面平滑过渡及位移动效 */
+        .page {
+            display: none;
+            opacity: 0;
+            transform: translateY(15px);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        .page.active {
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        h1, h2 {
+            font-weight: normal;
+            margin-bottom: 30px;
+            letter-spacing: 2px;
+        }
+
+        h2.q-title {
+            font-size: 1.2rem;
+            color: #666;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        .question-text {
+            font-size: 1.15rem;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+
+        /* 选项动效 */
+        .option {
+            border: 1px solid var(--border-color);
+            padding: 16px 20px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+            border-radius: 0 !important;
+            user-select: none;
+            background-color: transparent;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .option:hover {
+            background-color: var(--hover-bg);
+            color: var(--hover-text);
+            padding-left: 25px; /* 悬浮时文字微微右移 */
+        }
+
+        .option:active {
+            transform: scale(0.98);
+        }
+
+        /* 按钮动效 */
+        .btn {
+            display: inline-block;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 16px 30px;
+            cursor: pointer;
+            font-size: 1rem;
+            margin-top: 20px;
+            transition: all 0.2s;
+            border-radius: 0 !important;
+            width: 100%;
+            text-align: center;
+            box-sizing: border-box;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .btn:hover {
+            background-color: var(--hover-bg);
+            color: var(--hover-text);
+        }
+
+        .btn:active {
+            transform: translateY(2px);
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 16px;
+            border: 1px solid var(--border-color);
+            border-radius: 0 !important;
+            font-size: 1rem;
+            box-sizing: border-box;
+            outline: none;
+            margin-bottom: 20px;
+            font-family: inherit;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus {
+            border-width: 2px;
+            padding: 15px; /* 抵消边框增加带来的抖动 */
+        }
+
+        .disclaimer {
+            font-size: 0.85rem;
+            color: #999;
+            margin-top: 60px;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+            line-height: 1.6;
+        }
+
+        .checkbox-group {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            padding: 10px 0;
+            transition: color 0.2s;
+        }
+        
+        .checkbox-group:hover {
+            color: #555;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border: 1px solid var(--border-color);
+            border-radius: 0 !important;
+            margin-right: 15px;
+            cursor: pointer;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .checkbox-group input[type="checkbox"]:checked::after {
+            content: '';
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            width: 12px;
+            height: 12px;
+            background-color: var(--text-color);
+        }
+
+        img.q-img {
+            width: 100%;
+            border: 1px solid var(--border-color);
+            margin-bottom: 20px;
+            display: block;
+        }
+
+        .hidden-msg {
+            color: var(--alert-color);
+            font-size: 0.9rem;
+            margin-top: 10px;
+            display: none;
+            font-weight: bold;
+        }
+
+        /* ------------------ 提交页专属样式 ------------------ */
+        .formal-end {
+            text-align: center;
+            border: 1px solid #ddd;
+            background: #fcfcfc;
+            padding: 50px 30px;
+            transition: opacity 1.5s ease;
+        }
+        .formal-icon {
+            font-size: 4rem;
+            color: var(--success-color);
+            margin-bottom: 20px;
+            line-height: 1;
+        }
+        .formal-title {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .formal-text {
+            color: #666;
+            font-size: 0.95rem;
+            line-height: 1.8;
+        }
+        .creepy-text-wrapper {
+            display: none;
+            opacity: 0;
+            transition: opacity 2s ease;
+            text-align: left;
+            margin-top: 20px;
+        }
+
+        /* ------------------ 响应式布局（手机端） ------------------ */
+        @media (max-width: 600px) {
+            #app {
+                padding: 30px 20px;
+            }
+            h1 {
+                font-size: 1.6rem;
+            }
+            .question-text {
+                font-size: 1.05rem;
+            }
+            .option {
+                padding: 14px 15px;
+                font-size: 0.95rem;
+            }
+            .btn {
+                padding: 14px 20px;
+            }
+            .formal-end {
+                padding: 40px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- 加载遮罩与读条 -->
+<div id="loading-overlay"></div>
+<div id="loading-bar"></div>
+
+<div id="app">
+    <!-- 开始页 -->
+    <div id="page-start" class="page active">
+        <h1>PTSD自测量表</h1>
+        <div class="btn" onclick="startSurvey(this)">开始测量</div>
+        <div class="disclaimer">
+            提示：本内容纯属虚构，仅为沉浸式互动体验，不代表现实立场。问卷不构成心理评估或现实暗示。如感不适请立即退出。
+        </div>
+    </div>
+
+    <!-- 动态题目容器 -->
+    <div id="dynamic-container"></div>
+
+    <!-- 结束页 -->
+    <div id="page-end" class="page">
+        <!-- 伪装的正式提交页面 -->
+        <div id="formal-wrapper" class="formal-end">
+            <div class="formal-icon">✓</div>
+            <div class="formal-title">问卷提交成功</div>
+            <div class="formal-text">
+                感谢您抽出宝贵时间参与本次调查。<br>
+                您的回答已加密并同步至系统数据库，<br>这将有助于我们的心理研究。
+            </div>
+            <div style="width: 40px; height: 1px; background: #ccc; margin: 30px auto;"></div>
+            <div style="font-size: 0.8rem; color: #aaa;">请稍等，先不要关闭界面</div>
+        </div>
+
+        <!-- 真实的结局文本 -->
+        <div id="creepy-wrapper" class="creepy-text-wrapper">
+            <div class="question-text">
+                你的回答已被记录。<br><br>
+                我们一直在等你想起那一天。<br><br>
+                在你准备好之前，我们会继续联系你。<br><br>
+                现在，你可以关掉这个页面了。<br><br>
+                ——但愿<span id="end-city" style="font-weight:bold;">那里</span>今晚能够平静。
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 基础状态
+    let currentSeqNum = 1;
+    let userCity = "未知地区";
+
+    // 利用免费免Key的 JSONP 接口获取本地城市
+    function ipCallBack(data) {
+        if(data && (data.city || data.pro)) {
+            userCity = data.city || data.pro;
+        }
+    }
+    const script = document.createElement('script');
+    script.src = "https://whois.pconline.com.cn/ipJson.jsp?callback=ipCallBack";
+    document.head.appendChild(script);
+
+    // 题目配置数据
+    const questions = {
+        'q1': { text: "你更愿意用哪种方式度过雨天？", options: ["A. 泡杯热饮，靠在窗边听雨看书", "B. 裹着毯子，看一部老电影", "C. 索性出门踩水，享受清凉", "D. 约朋友在家煮火锅聊天"], next: 'q2' },
+        'q2': { text: "如果必须丢掉一样东西，你会选？", options: ["A. 超过一年没穿的衣服", "B. 前任送的礼物", "C. 学生时代的课本笔记", "D. 存满旧照片的手机相册"], next: 'q3' },
+        'q3': { text: "如果必须删除一段人生记忆，你会选？", options: ["A. 最痛苦的失恋", "B. 某次当众出丑", "C. 目睹的一场意外", "D. 亲手造成的伤害"], next: 'q4' },
+        'q4': { text: "在聚会上，你通常会？", options: ["A. 成为焦点", "B. 角落聊天", "C. 观察别人", "D. 帮忙干活"], next: 'q5' },
+        'q5': { text: "朋友遇到困难，你更倾向于？", options: ["A. 帮忙出主意", "B. 默默陪伴", "C. 带他出去散心", "D. 解决问题"], next: 'q6' },
+        'q6': { text: "哪种颜色让你最放松？", options: ["A. 亮眼橙", "B. 深海蓝", "C. 原始绿", "D. 人骨灰"], next: 'q7' },
+        'q7': { text: "周末早上自然醒后，你通常会？", options: ["A. 赖床刷会儿手机，慢慢清醒", "B. 立刻起床，给自己做顿早餐", "C. 打开音乐或播客，边听边收拾", "D. 继续睡个回笼觉，醒了再说"], next: 'q8' },
+        'q8': { text: "哪种气味会让你瞬间放松？", options: ["A. 雪地味", "B. 铁锈味", "C. 蛋白质焦糊味", "D. 陈旧的腐朽味"], next: 'q9' },
+        'q9': { text: "你更喜欢哪种天气？", options: ["A. 无法隐藏的晴天", "B. 隐匿黑暗的雨天", "C. 冰冷刺骨的雪天", "D. 月黑风高的阴天"], next: 'q9_1' },
+        'q9_1': { text: "如果送你一个免费课程，你会选？", options: ["A. 烘焙或料理课", "B. 摄影或绘画课", "C. 一门新语言课", "D. 瑜伽或冥想课"], next: 'q9_2' },
+        'q9_2': { text: "当你一个人等餐时，通常会？", options: ["A. 观察周围的人和店面装修", "B. 刷手机看消息或短视频", "C. 发呆放空，想想有的没的", "D. 翻翻桌上的菜单或宣传页"], next: 'q10' }
+    };
+
+    // 优雅加载动画核心控制：在当前界面盖遮罩
+    function showLoadingAnimation(callback) {
+        const overlay = document.getElementById('loading-overlay');
+        const bar = document.getElementById('loading-bar');
+        
+        // 瞬间重置读条状态并显示元素
+        bar.style.transition = 'none';
+        bar.style.width = '0%';
+        overlay.style.display = 'block';
+        bar.style.display = 'block';
+        
+        // 强制重绘DOM触发后续动画
+        void bar.offsetWidth;
+        
+        // 执行加灰过渡及顶部读条动画
+        overlay.style.opacity = '1';
+        bar.style.transition = 'width 0.4s ease-out';
+        bar.style.width = '100%';
+        
+        // 读条满后处理
+        setTimeout(() => {
+            // 开始褪去遮罩，并隐藏读条
+            overlay.style.opacity = '0';
+            bar.style.display = 'none';
+            setTimeout(() => {
+                overlay.style.display = 'none';
+            }, 150); // 配合 CSS 的淡出时间
+            
+            // 此时真正执行原页面内容替换
+            if(callback) callback();
+        }, 400); // 400ms 完成读条
+    }
+
+    function startSurvey(btn) {
+        btn.innerText = "正在初始化...";
+
+        showLoadingAnimation(() => {
+            document.getElementById('page-start').style.display = 'none';
+            mountNewQuestion('q1', null, document.getElementById('dynamic-container'));
+        });
+    }
+
+    function renderQuestion(qId, customTitle = null) {
+        const container = document.getElementById('dynamic-container');
+        
+        // 注意这里不再手动移除旧页面的 .active！
+        // 而是立刻盖上遮罩并读条，让用户在原页面看到加载。读条完成后再替换内容。
+        showLoadingAnimation(() => {
+            mountNewQuestion(qId, customTitle, container);
+        });
+    }
+
+    function mountNewQuestion(qId, customTitle, container) {
+        container.innerHTML = ''; // 清空上一题内容
+        
+        let titleText = customTitle;
+        // 自动计算题号
+        if (!titleText && qId !== 'sys') {
+            titleText = `第 ${currentSeqNum} 题`;
+            currentSeqNum++;
+        }
+
+        const pageDiv = document.createElement('div');
+        pageDiv.className = 'page';
+
+        let finalHtml = '';
+        
+        // 将题号打包在题目 DOM 中，彻底解决题号闪跳问题
+        if (titleText && qId !== 'sys') {
+            finalHtml += `<h2 class="q-title">${titleText}</h2>`;
+        }
+
+        // 渲染标准题
+        if (questions[qId]) {
+            const q = questions[qId];
+            finalHtml += `<div class="question-text">${q.text}</div>`;
+            q.options.forEach(opt => {
+                finalHtml += `<div class="option" onclick="renderQuestion('${q.next}')">${opt}</div>`;
+            });
+        } 
+        // 渲染特殊题目
+        else {
+            finalHtml += getSpecialQuestionsHtml(qId);
+            // 还原 sys 破坏页的跳出逻辑
+            if (qId === 'sys') {
+                setTimeout(() => { renderQuestion('q16'); }, 2800);
+            }
+        }
+
+        pageDiv.innerHTML = finalHtml;
+        container.appendChild(pageDiv);
+        
+        // 强制重绘，触发下一题进入的平滑上浮动画
+        void pageDiv.offsetWidth; 
+        pageDiv.classList.add('active');
+    }
+
+    function getSpecialQuestionsHtml(qId) {
+        let html = '';
+        switch(qId) {
+            case 'q10':
+                html = `
+                    <div class="question-text">看到图片，你第一时间想到了什么？</div>
+                    <img src="1.png" alt="[图片加载失败：一个人拖着具尸体，在雪天野外，四面空旷]" class="q-img">
+                    <div class="option" onclick="renderQuestion('q11')">A. 寒冷</div>
+                    <div class="option" onclick="renderQuestion('q11')">B. 无助</div>
+                    <div class="option" onclick="renderQuestion('q11')">C. 雪天</div>
+                    <div class="option" onclick="renderQuestion('q14')">D. 那天晚上的我</div>
+                `;
+                break;
+            case 'q11':
+                html = `
+                    <div class="question-text">你是否感觉你做错过事情，但是记不起来了？</div>
+                    <div class="option" onclick="renderQuestion('q12')">A. 是的</div>
+                    <div class="option" onclick="q11_lie()">B. 我没有</div>
+                `;
+                break;
+            case 'q12':
+                html = `
+                    <div class="question-text">你后悔吗？</div>
+                    <div class="option" onclick="renderQuestion('q13')">A. 不</div>
+                    <div class="option" onclick="renderQuestion('q13')">B. 有点</div>
+                    <div class="option" onclick="renderQuestion('q13')">C. 我后悔</div>
+                `;
+                break;
+            case 'q13':
+                html = `
+                    <div class="question-text">你现在在哪？请填入你当前所在的省市（如：北京市、广东省）：</div>
+                    <input type="text" id="q13_input" placeholder="输入省份或城市...">
+                    <div class="btn" onclick="q13_submit(this)">确定</div>
+                `;
+                break;
+            case 'q14':
+                window.q14_count = 0;
+                html = `
+                    <div class="question-text">你认为在社会中凶手应该受到惩罚性惩罚吗？</div>
+                    <div class="option q14-opt" onclick="q14_click(this)">A. 同意</div>
+                    <div class="option q14-opt" onclick="q14_click(this)">B. 不同意</div>
+                    <div class="option q14-opt" onclick="q14_click(this)">C. 我辩证看待</div>
+                    <div class="option q14-opt" onclick="q14_click(this)">D. 我不知道</div>
+                `;
+                break;
+            case 'q15':
+                html = `
+                    <div class="question-text">你是否有过这样的体验：半夜醒来，发现自己站在某个地方，却不记得怎么到那里的？</div>
+                    <div class="option q15-opt" onclick="q15_click()">A. 从来没有</div>
+                    <div class="option q15-opt" onclick="q15_click()">B. 偶尔有</div>
+                    <div class="option q15-opt" onclick="q15_click()">C. 经常这样</div>
+                    <div class="option q15-opt" onclick="q15_click()">D. 昨晚就是</div>
+                `;
+                break;
+            case 'sys':
+                html = `
+                    <div style="text-align: center; font-size: 1.2rem; letter-spacing: 2px; display: flex; justify-content: center; align-items: center; height: 60vh;">
+                        检测到不一致的回答。<br><br>重新校准问题。
+                    </div>
+                `;
+                break;
+            case 'q16':
+                html = `
+                    <div class="question-text">你是一个人吗？</div>
+                    <div class="option" onclick="q16_A()">A. 是的，只有我一个人</div>
+                    <div class="option" onclick="q16_other()">B. 不确定</div>
+                    <div class="option" onclick="q16_other()">C. 有人在旁边</div>
+                    <div class="option" onclick="q16_other()">D. 我看不见他们</div>
+                `;
+                break;
+            case 'q16_1':
+                html = `
+                    <div class="question-text">你身后最近的东西是什么？</div>
+                    <div class="option" onclick="renderQuestion('q17')">A. 一堵墙</div>
+                    <div class="option" onclick="renderQuestion('q17')">B. 窗户</div>
+                    <div class="option" onclick="renderQuestion('q17')">C. 床</div>
+                    <div class="option" onclick="renderQuestion('q17')">D. 门</div>
+                    <div class="option" onclick="q16_1_E()">E. 我看不见，太暗了</div>
+                    <div id="q16_1_msg" class="hidden-msg">那就对了。</div>
+                `;
+                break;
+            case 'q17':
+                html = `
+                    <div class="question-text">下面哪一个词对你来说最熟悉？</div>
+                    <div class="option q17-opt" onclick="q17_ABC(this)">A. 长湖路</div>
+                    <div class="option q17-opt" onclick="q17_ABC(this)">B. 老变压器房</div>
+                    <div class="option q17-opt" onclick="q17_ABC(this)">C. 城南废品站</div>
+                    <div class="option q17-opt" onclick="q17_D()">D. 我不知道这些地方</div>
+                `;
+                break;
+            case 'q18':
+                html = `
+                    <div class="question-text">你相信惩罚可以带来宽恕吗？</div>
+                    <div class="option q18-opt" onmouseenter="q18_hover(this)" onclick="renderQuestion('q19')">A. 相信</div>
+                    <div class="option q18-opt" onmouseenter="q18_hover(this)" onclick="renderQuestion('q19')">B. 不相信</div>
+                    <div class="option q18-opt" onmouseenter="q18_hover(this)" onclick="renderQuestion('q19')">C. 宽恕不存在</div>
+                    <div class="option q18-opt" onmouseenter="q18_hover(this)" onclick="renderQuestion('q19')">D. 只有遗忘才能宽恕</div>
+                `;
+                break;
+            case 'q19':
+                html = `
+                    <div class="question-text">填空题<br>请在下方输入你最常做的一个重复的梦。</div>
+                    <input type="text" id="q19_input" placeholder="Type...">
+                    <div class="btn" id="q19_btn" onclick="q19_submit()">提交并下一步</div>
+                `;
+                break;
+            case 'q20':
+                html = `
+                    <div class="question-text">问卷即将结束。<br>最后一步：请你确认以下陈述是否属实。[多选题]</div>
+                    <label class="checkbox-group">
+                        <input type="checkbox" id="c1" onclick="q20_check(1)"> 我从未故意伤害过任何人。
+                    </label>
+                    <label class="checkbox-group">
+                        <input type="checkbox" id="c2" onclick="q20_check(2)"> 我记得过去一年里每一个重要的日子。
+                    </label>
+                    <label class="checkbox-group">
+                        <input type="checkbox" id="c3" onclick="q20_check(3)"> 我能清楚地分辨记忆和想象。
+                    </label>
+                    <div class="btn" onclick="showEnd(this)">提交问卷</div>
+                `;
+                break;
+        }
+        return html;
+    }
+
+    // 各种特殊逻辑函数
+    function q11_lie() {
+        let msg = "";
+        for(let i=0; i<30; i++) msg += "你撒谎";
+        alert(msg);
+    }
+
+    function q13_submit(btn) {
+        const input = document.getElementById('q13_input').value.trim();
+        let isMatch = false;
+        
+        if(userCity !== "未知地区" && input !== "") {
+            const cleanUserCity = userCity.replace(/省|市|区|县/g, '');
+            const cleanInput = input.replace(/省|市|区|县/g, '');
+            if(cleanUserCity.includes(cleanInput) || cleanInput.includes(cleanUserCity)) {
+                isMatch = true;
+            }
+        } else {
+            isMatch = true;
+        }
+
+        if(!isMatch) {
+            alert(`你明明在${userCity}`);
+        }
+        
+        btn.innerText = "校验中...";
+        setTimeout(() => { renderQuestion('q14'); }, 300);
+    }
+
+    function q14_click(el) {
+        if(el.innerText === "同意") return;
+        el.innerText = "同意";
+        el.style.backgroundColor = "var(--hover-bg)";
+        el.style.color = "var(--hover-text)";
+        window.q14_count++;
+        if(window.q14_count >= 4) {
+            setTimeout(() => { renderQuestion('q15'); }, 500);
+        }
+    }
+
+    function q15_click() {
+        const opts = document.querySelectorAll('.q15-opt');
+        opts.forEach(o => {
+            o.innerText = "你说谎";
+            o.style.color = "var(--alert-color)";
+            o.style.fontWeight = "bold";
+        });
+        setTimeout(() => { renderQuestion('sys'); }, 1200);
+    }
+
+    function q16_A() {
+        alert("回头。");
+        renderQuestion('q17');
+    }
+
+    function q16_other() {
+        document.body.style.backgroundColor = "#000";
+        document.body.style.color = "#000";
+        setTimeout(() => {
+            document.body.style.backgroundColor = "#fff";
+            document.body.style.color = "#000";
+            renderQuestion('q16_1', '第 16.1 题');
+        }, 500);
+    }
+
+    function q16_1_E() {
+        document.getElementById('q16_1_msg').style.display = 'block';
+        setTimeout(() => { renderQuestion('q17'); }, 1500);
+    }
+
+    function q17_ABC(el) {
+        el.style.color = "var(--alert-color)";
+        el.style.fontWeight = "bold";
+        
+        document.body.style.backgroundColor = "#ccc";
+        setTimeout(() => { document.body.style.backgroundColor = "#fff"; }, 150);
+
+        setTimeout(() => { renderQuestion('q18'); }, 1200);
+    }
+
+    function q17_D() {
+        const opts = document.querySelectorAll('.q17-opt');
+        opts.forEach(o => o.style.backgroundColor = "#eee");
+        setTimeout(() => {
+            opts.forEach(o => o.style.backgroundColor = "transparent");
+            setTimeout(() => { alert("你再想想。"); }, 100);
+        }, 200);
+    }
+
+    function q18_hover(el) {
+        el.innerText = "我做过的事情无法被宽恕。";
+        el.style.letterSpacing = "1px";
+    }
+
+    function q19_submit() {
+        const input = document.getElementById('q19_input');
+        const btn = document.getElementById('q19_btn');
+        if(input.disabled) return;
+        
+        input.disabled = true;
+        btn.style.pointerEvents = 'none';
+        btn.style.opacity = '0.5';
+        
+        const targetText = "我拖着什么东西，走了很远。";
+        input.value = "";
+        let i = 0;
+        
+        const timer = setInterval(() => {
+            input.value += targetText.charAt(i);
+            i++;
+            if(i >= targetText.length) {
+                clearInterval(timer);
+                setTimeout(() => { renderQuestion('q20'); }, 2000);
+            }
+        }, 120);
+    }
+
+    // 复选框严格单选互斥逻辑
+    function q20_check(num) {
+        const c1 = document.getElementById('c1');
+        const c2 = document.getElementById('c2');
+        const c3 = document.getElementById('c3');
+
+        // 当任意一项被选中时，强制关闭其他选项
+        if(num === 1 && c1.checked) { c2.checked = false; c3.checked = false; }
+        if(num === 2 && c2.checked) { c1.checked = false; c3.checked = false; }
+        if(num === 3 && c3.checked) { c1.checked = false; c2.checked = false; }
+    }
+
+    function showEnd(btn) {
+        btn.innerText = "正在加密提交...";
+
+        showLoadingAnimation(() => {
+            const container = document.getElementById('dynamic-container');
+            container.innerHTML = '';
+            
+            const endPage = document.getElementById('page-end');
+            endPage.classList.add('active');
+            document.getElementById('end-city').innerText = userCity;
+
+            setTimeout(() => {
+                const formalWrapper = document.getElementById('formal-wrapper');
+                const creepyWrapper = document.getElementById('creepy-wrapper');
+                
+                formalWrapper.style.opacity = '0';
+                
+                setTimeout(() => {
+                    formalWrapper.style.display = 'none';
+                    creepyWrapper.style.display = 'block';
+                    void creepyWrapper.offsetWidth; 
+                    creepyWrapper.style.opacity = '1';
+                }, 1500); 
+
+            }, 3500);
+        });
+    }
+
+</script>
+
+</body>
+</html>
